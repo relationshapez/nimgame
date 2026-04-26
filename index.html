@@ -1,0 +1,486 @@
+<!--
+  Copyright (c) 2026 Alan Miller
+  Released under the MIT License
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Relationshapez: Nim Game</title>
+<style>
+  :root {
+    --gw-blue: #033C5A;
+    --gw-buff: #D6BF91;
+    --pile-fill: #AA9868;
+    --bg: #F7F5F0;
+    --panel: #FFFFFF;
+    --text: #1F2937;
+    --muted: #6B7280;
+    --line: #D7DDE4;
+    --danger: #B22222;
+    --success: #166534;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .app {
+    width: min(760px, 100%);
+    margin: 0 auto;
+    padding: 12px;
+  }
+  .top-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 10px;
+    user-select: none;
+  }
+  .mode-switch input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .mode-slider {
+    position: relative;
+    width: 54px;
+    height: 30px;
+    border-radius: 999px;
+    background: var(--gw-blue);
+    flex: 0 0 auto;
+    cursor: pointer;
+    transition: background 0.18s ease;
+  }
+  .mode-slider::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    transition: transform 0.18s ease;
+  }
+  .mode-switch input:checked + .mode-slider::after { transform: translateX(24px); }
+  .mode-label {
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    font-size: 0.95rem;
+    transition: color 0.18s ease, font-weight 0.18s ease;
+  }
+  .mode-label.active {
+    color: var(--gw-blue);
+    font-weight: 800;
+  }
+  .panel {
+    background: var(--panel);
+    border-radius: 18px;
+    padding: 14px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.08);
+  }
+  .status-box {
+    display: block;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border: 1px solid rgba(0,0,0,.12);
+    border-radius: 12px;
+    background: var(--gw-buff);
+    font-weight: 700;
+    color: var(--gw-blue);
+    text-align: center;
+  }
+  .status-box.win {
+    background: #E7F3E7;
+    color: var(--success);
+  }
+  .status-box.warn {
+    background: #FFF4D6;
+    color: #5B3A00;
+  }
+  .pile-list {
+    display: grid;
+    gap: 10px;
+  }
+  .pile-card {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: white;
+    padding: 12px;
+  }
+  .pile-card.locked { opacity: 0.55; }
+  .pile-card.active {
+    border-color: var(--gw-blue);
+    box-shadow: inset 0 0 0 2px rgba(3,60,90,.12);
+  }
+  .pile-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .pile-title {
+    color: var(--gw-blue);
+    font-weight: 800;
+  }
+  .pile-count {
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .items {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-height: 30px;
+    align-items: center;
+    margin: 8px 0 10px;
+  }
+  .item {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--pile-fill);
+    box-shadow: inset 0 -2px 0 rgba(0,0,0,.12);
+  }
+  .more-items {
+    color: var(--muted);
+    font-weight: 700;
+    padding-left: 2px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .setup-controls {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .btn {
+    border: 0;
+    background: var(--gw-blue);
+    color: white;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    min-height: 42px;
+  }
+  .btn.secondary {
+    background: white;
+    color: var(--gw-blue);
+    border: 1px solid var(--line);
+  }
+  .btn.buff {
+    background: var(--gw-buff);
+    color: var(--gw-blue);
+  }
+  .btn.danger {
+    background: var(--danger);
+  }
+  .btn:disabled {
+    opacity: .48;
+    cursor: default;
+  }
+  .footer-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 12px;
+  }
+  .hidden { display: none !important; }
+  .noscript-note {
+    max-width: 760px;
+    margin: 12px auto 0;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #FFF4D6;
+    color: #5B3A00;
+    border: 1px solid #E6C97A;
+    font-weight: 600;
+  }
+  @media (max-width: 560px) {
+    .app { padding: 10px; }
+    .panel { padding: 12px; }
+    .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .setup-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .item { width: 20px; height: 20px; }
+    .btn { padding: 10px 8px; }
+  }
+</style>
+</head>
+<body>
+<noscript>
+  <div class="noscript-note">This Nim game requires JavaScript. Please enable JavaScript in your browser and reload the page.</div>
+</noscript>
+<div class="app">
+  <div class="top-row">
+    <label class="mode-switch" for="modeToggle" aria-label="Mode toggle">
+      <span class="mode-label setup active" id="setupModeLabel">Setup</span>
+      <input id="modeToggle" type="checkbox" role="switch" aria-label="Toggle between Setup and Play" />
+      <span class="mode-slider" aria-hidden="true"></span>
+      <span class="mode-label play" id="playModeLabel">Play</span>
+    </label>
+  </div>
+
+  <main class="panel" aria-live="polite">
+    <div id="statusBox" class="status-box"></div>
+    <div id="pileList" class="pile-list"></div>
+    <div id="setupActions" class="footer-actions">
+      <button class="btn" id="addPileBtn">Add Pile</button>
+      <button class="btn secondary" id="resetBtn">Reset</button>
+    </div>
+    <div id="playActions" class="footer-actions hidden">
+      <button class="btn buff" id="endTurnBtn">End Turn</button>
+      <button class="btn secondary" id="cancelTurnBtn">Cancel Turn</button>
+      <button class="btn secondary" id="newGameBtn">New Game</button>
+    </div>
+  </main>
+</div>
+<script>
+(() => {
+  const MAX_DOTS = 40;
+  const DEFAULT_PILES = [3, 4, 5];
+
+  let mode = 'setup';
+  let piles = DEFAULT_PILES.slice();
+  let player = 1;
+  let winner = null;
+  let turnStart = piles.slice();
+  let activePile = null;
+
+  const els = {
+    toggle: document.getElementById('modeToggle'),
+    setupLabel: document.getElementById('setupModeLabel'),
+    playLabel: document.getElementById('playModeLabel'),
+    status: document.getElementById('statusBox'),
+    pileList: document.getElementById('pileList'),
+    setupActions: document.getElementById('setupActions'),
+    playActions: document.getElementById('playActions'),
+    addPile: document.getElementById('addPileBtn'),
+    reset: document.getElementById('resetBtn'),
+    endTurn: document.getElementById('endTurnBtn'),
+    cancelTurn: document.getElementById('cancelTurnBtn'),
+    newGame: document.getElementById('newGameBtn'),
+  };
+
+  function cleanPiles(values) {
+    return values
+      .map(v => Math.max(0, Math.floor(Number(v) || 0)))
+      .filter(v => v > 0);
+  }
+
+  function startPlay() {
+    piles = cleanPiles(piles);
+    if (piles.length === 0) {
+      mode = 'setup';
+      els.toggle.checked = false;
+      render('Create at least one non-empty pile before switching to Play.');
+      return;
+    }
+    mode = 'play';
+    player = 1;
+    winner = null;
+    turnStart = piles.slice();
+    activePile = null;
+    render();
+  }
+
+  function enterSetup() {
+    mode = 'setup';
+    winner = null;
+    activePile = null;
+    turnStart = piles.slice();
+    render();
+  }
+
+  function switchMode() {
+    if (els.toggle.checked) startPlay();
+    else enterSetup();
+  }
+
+  function addPile() {
+    piles.push(3);
+    render();
+  }
+
+  function resetGame() {
+    piles = DEFAULT_PILES.slice();
+    player = 1;
+    winner = null;
+    activePile = null;
+    turnStart = piles.slice();
+    render();
+  }
+
+  function setupChange(index, delta) {
+    piles[index] = Math.max(1, piles[index] + delta);
+    render();
+  }
+
+  function removePile(index) {
+    piles.splice(index, 1);
+    if (piles.length === 0) piles.push(1);
+    render();
+  }
+
+  function makePlayChange(index, delta) {
+    if (winner !== null) return;
+    if (activePile === null) activePile = index;
+    if (activePile !== index) return;
+    const next = piles[index] + delta;
+    if (next < 0 || next > turnStart[index]) return;
+    piles[index] = next;
+    render();
+  }
+
+  function cancelTurn() {
+    if (winner !== null) return;
+    piles = turnStart.slice();
+    activePile = null;
+    render();
+  }
+
+  function endTurn() {
+    if (winner !== null || activePile === null) return;
+    if (piles[activePile] >= turnStart[activePile]) {
+      render('Remove at least one item before ending the turn.');
+      return;
+    }
+    if (piles.every(v => v === 0)) {
+      winner = player;
+      render();
+      return;
+    }
+    player = player === 1 ? 2 : 1;
+    turnStart = piles.slice();
+    activePile = null;
+    render();
+  }
+
+  function itemDots(count) {
+    const shown = Math.min(count, MAX_DOTS);
+    let html = '';
+    for (let i = 0; i < shown; i++) html += '<span class="item" aria-hidden="true"></span>';
+    if (count > MAX_DOTS) html += `<span class="more-items">+${count - MAX_DOTS}</span>`;
+    if (count === 0) html = '<span class="more-items">empty</span>';
+    return html;
+  }
+
+  function setupPileCard(count, index) {
+    return `
+      <section class="pile-card">
+        <div class="pile-head">
+          <div class="pile-title">Pile ${index + 1}</div>
+          <div class="pile-count">${count} item${count === 1 ? '' : 's'}</div>
+        </div>
+        <div class="items" aria-label="Pile ${index + 1} has ${count} item${count === 1 ? '' : 's'}">${itemDots(count)}</div>
+        <div class="controls setup-controls">
+          <button class="btn secondary" data-action="setup-change" data-index="${index}" data-delta="-5">−5</button>
+          <button class="btn secondary" data-action="setup-change" data-index="${index}" data-delta="-1">−1</button>
+          <button class="btn secondary" data-action="setup-change" data-index="${index}" data-delta="1">+1</button>
+          <button class="btn secondary" data-action="setup-change" data-index="${index}" data-delta="5">+5</button>
+          <button class="btn danger" data-action="remove-pile" data-index="${index}">Remove</button>
+        </div>
+      </section>`;
+  }
+
+  function playPileCard(count, index) {
+    const isActive = activePile === index;
+    const isLocked = activePile !== null && !isActive;
+    const original = turnStart[index] || 0;
+    const canRemove1 = !winner && !isLocked && count >= 1;
+    const canRemove5 = !winner && !isLocked && count >= 5;
+    const canAdd1 = !winner && isActive && count < original;
+    const canAdd5 = !winner && isActive && count + 5 <= original;
+    return `
+      <section class="pile-card ${isActive ? 'active' : ''} ${isLocked ? 'locked' : ''}">
+        <div class="pile-head">
+          <div class="pile-title">Pile ${index + 1}</div>
+          <div class="pile-count">${count} of ${original}</div>
+        </div>
+        <div class="items" aria-label="Pile ${index + 1} has ${count} item${count === 1 ? '' : 's'}">${itemDots(count)}</div>
+        <div class="controls">
+          <button class="btn secondary" data-action="play-change" data-index="${index}" data-delta="-5" ${canRemove5 ? '' : 'disabled'}>−5</button>
+          <button class="btn secondary" data-action="play-change" data-index="${index}" data-delta="-1" ${canRemove1 ? '' : 'disabled'}>−1</button>
+          <button class="btn secondary" data-action="play-change" data-index="${index}" data-delta="1" ${canAdd1 ? '' : 'disabled'}>+1</button>
+          <button class="btn secondary" data-action="play-change" data-index="${index}" data-delta="5" ${canAdd5 ? '' : 'disabled'}>+5</button>
+        </div>
+      </section>`;
+  }
+
+  function render(message='') {
+    els.toggle.checked = mode === 'play';
+    els.setupLabel.classList.toggle('active', mode === 'setup');
+    els.playLabel.classList.toggle('active', mode === 'play');
+    els.setupActions.classList.toggle('hidden', mode !== 'setup');
+    els.playActions.classList.toggle('hidden', mode !== 'play');
+
+    els.status.className = 'status-box';
+    if (message) {
+      els.status.classList.add('warn');
+      els.status.textContent = message;
+    } else if (mode === 'setup') {
+      els.status.textContent = 'Build the starting piles, then switch to Play.';
+    } else if (winner !== null) {
+      els.status.classList.add('win');
+      els.status.textContent = `Player ${winner} wins!`;
+    } else if (activePile === null) {
+      els.status.textContent = `Player ${player}: choose one pile and remove at least one item.`;
+    } else {
+      const removed = turnStart[activePile] - piles[activePile];
+      els.status.textContent = `Player ${player}: Pile ${activePile + 1} selected. Removed ${removed} item${removed === 1 ? '' : 's'}.`;
+    }
+
+    if (mode === 'setup') {
+      els.pileList.innerHTML = piles.map(setupPileCard).join('');
+    } else {
+      els.pileList.innerHTML = piles.map(playPileCard).join('');
+      els.endTurn.disabled = winner !== null || activePile === null || piles[activePile] >= turnStart[activePile];
+      els.cancelTurn.disabled = winner !== null || activePile === null;
+    }
+  }
+
+  els.toggle.addEventListener('change', switchMode);
+  els.addPile.addEventListener('click', addPile);
+  els.reset.addEventListener('click', resetGame);
+  els.endTurn.addEventListener('click', endTurn);
+  els.cancelTurn.addEventListener('click', cancelTurn);
+  els.newGame.addEventListener('click', () => {
+    els.toggle.checked = false;
+    enterSetup();
+  });
+  els.pileList.addEventListener('click', event => {
+    const button = event.target.closest('button[data-action]');
+    if (!button || button.disabled) return;
+    const action = button.dataset.action;
+    const index = Number(button.dataset.index);
+    const delta = Number(button.dataset.delta || 0);
+    if (action === 'setup-change') setupChange(index, delta);
+    if (action === 'remove-pile') removePile(index);
+    if (action === 'play-change') makePlayChange(index, delta);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
